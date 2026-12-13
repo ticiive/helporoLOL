@@ -78,6 +78,27 @@ def game_metrics(m, t, me_puuid):
                 wards.append(e["timestamp"] / 1000)
     my_deaths = [k for k in kills if k["victimId"] == mid]
     early_deaths = sum(1 for k in my_deaths if k["timestamp"] < 14 * 60000)
+    deaths_0_4 = sum(1 for k in my_deaths if k["timestamp"] < 4 * 60000)
+    first_death = min((k["timestamp"] / 1000 for k in my_deaths), default=None)
+    allies = [p["participantId"] for p in P if p["teamId"] == team and p["participantId"] != mid]
+    # morte "sozinha": nenhum aliado a menos de 2500 no minuto da morte (posições são por minuto, então é aproximado)
+    alone = 0
+    for k in my_deaths:
+        i = int(round(k["timestamp"] / 60000))
+        pos = k.get("position") or pf(i, mid)["position"]
+        if not any(dist(pf(i, a)["position"], pos) < 2500 for a in allies):
+            alone += 1
+    # morte até 20 s depois de um abate do próprio time (ficou depois de ganhar a troca)
+    team_kills = [k["timestamp"] for k in kills if k.get("killerId") in allies + [mid]]
+    overstay = sum(1 for k in my_deaths if any(0 < k["timestamp"] - t <= 20000 for t in team_kills))
+    # compras (primeira volta, botas) e wards cedo
+    buys = [(e["timestamp"] / 1000, e.get("itemId")) for f in frames for e in f.get("events", [])
+            if e.get("type") == "ITEM_PURCHASED" and e.get("participantId") == mid]
+    first_back = next((t for t, _ in buys if t > 90), None)
+    boots = next((t for t, it in buys if it in (1001, 3009, 3158, 3047, 3111, 3020, 3006)), None)
+    wards_early = sum(1 for w in wards if w < 210)
+    g5 = duo_gold(5, [me, adc]) - duo_gold(5, [opp_sup, opp_adc]) if len(frames) > 5 and adc and opp_adc and opp_sup else None
+    g10 = duo_gold(10, [me, adc]) - duo_gold(10, [opp_sup, opp_adc]) if len(frames) > 10 and adc and opp_adc and opp_sup else None
     # lutas (3+ abates com até 15 s de intervalo): primeira morte foi sua? você estava viva no fim?
     ks = sorted(kills, key=lambda k: k["timestamp"])
     fights, first_me, died_in = 0, 0, 0
@@ -107,7 +128,10 @@ def game_metrics(m, t, me_puuid):
     return {
         "id": m["metadata"]["matchId"], "champ": me["championName"], "win": me["win"], "min": round(mins, 1),
         "kda": (me["kills"] + me["assists"]) / max(1, me["deaths"]), "d10": 10 * me["deaths"] / mins,
-        "earlyDeaths": early_deaths, "deadPct": me.get("totalTimeSpentDead", 0) / (mins * 60),
+        "earlyDeaths": early_deaths, "deaths0to4": deaths_0_4, "firstDeath": first_death, "aloneDeaths": alone,
+        "overstayDeaths": overstay, "firstBack": first_back, "bootsAt": boots, "wardsBefore330": wards_early,
+        "duoGold5": g5, "duoGold10": g10, "deaths": me["deaths"],
+        "oppSup": opp_sup["championName"] if opp_sup else None, "oppAdc": opp_adc["championName"] if opp_adc else None, "deadPct": me.get("totalTimeSpentDead", 0) / (mins * 60),
         "kp": (me["kills"] + me["assists"]) / team_k, "vs": me["visionScore"] / mins,
         "cw10": 10 * me.get("visionWardsBoughtInGame", 0) / mins, "wardsKilled10": 10 * me.get("wardsKilled", 0) / mins,
         "dmg": me["totalDamageDealtToChampions"] / mins, "hs": hs / mins if hs is not None else None,
