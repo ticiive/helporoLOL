@@ -151,6 +151,9 @@ def game_metrics(m, t, me_puuid):
 
 def player(rid, n):
     p = puuid(rid)
+    if not p:
+        print(f"conta não encontrada: {rid}", flush=True)
+        return []
     ids = get(f"{REG}/lol/match/v5/matches/by-puuid/{p}/ids?queue=420&start=0&count=100") or []
     out = []
     for mid in ids:
@@ -172,6 +175,8 @@ def player(rid, n):
 
 
 def avg(games):
+    if not games:
+        return {"n": 0}
     keys = [k for k, v in games[0].items() if isinstance(v, (int, float)) and not isinstance(v, bool)] if games else []
     res = {"n": len(games), "wr": sum(g["win"] for g in games) / len(games) if games else None}
     for k in keys:

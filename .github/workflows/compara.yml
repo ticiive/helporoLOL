@@ -34,9 +34,9 @@ jobs:
           while IFS= read -r J; do
             [ -z "$J" ] && continue
             i=$((i+1))
-            python model/compare.py "ticiive#lett" "$J" "out/compara/resultado_$i.json" 40
+            python model/compare.py "ticiive#lett" "$J" "out/compara/resultado_$i.json" 40 || echo "falhou: $J"
           done < /tmp/lista
-          cp out/compara/resultado_1.json out/compara/resultado.json
+          cp out/compara/resultado_1.json out/compara/resultado.json || true
       - name: Publica na branch compara
         run: |
           set -e
